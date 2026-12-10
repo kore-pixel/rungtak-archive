@@ -34,6 +34,14 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
+  const [explorerOpen, setExplorerOpen] = useState(false);
+  const [folderIndex, setFolderIndex] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIntroDone(true), 1750);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -167,10 +175,12 @@ function App() {
   const activeFolderName = selectedFolder === 'all' ? '전체 떡밥' : selectedFolder === 'timeline' ? '타임라인' : selectedFolder === 'tags' ? '태그 검색' : selectedFolder === 'favorites' ? '즐겨찾기' : selectedFolder === 'related' ? '연관 떡밥' : folders.find(f => f.id === selectedFolder)?.name || '전체 떡밥';
 
   if (!isSupabaseConfigured) return <SetupScreen />;
+  if (!explorerOpen) return <LandingScreen introDone={introDone} onOpen={() => { setExplorerOpen(true); setFolderIndex(true); }} onLogin={() => { setAuthMode('login'); setAuthOpen(true); }} />;
+  if (folderIndex) return <FolderIndex folders={folders} items={items} session={session} onBack={() => setExplorerOpen(false)} onOpenFolder={(id) => { setSelectedFolder(id); setFolderIndex(false); }} onLogin={() => { setAuthMode('login'); setAuthOpen(true); }} />;
 
   return <div className="app-shell">
     <header className="titlebar"><div className="brand"><div className="brand-mark"><Archive size={17}/></div><span>룽탘 아카이브</span><span className="brand-sub">CP DATABASE</span></div><div className="window-controls"><span>—</span><span>□</span><span>×</span></div></header>
-    <div className="toolbar"><div className="nav-buttons"><button className="icon-btn" title="뒤로"><ArrowLeft size={16}/></button><button className="icon-btn" title="앞으로"><ArrowRight size={16}/></button><button className="icon-btn" title="위로"><ArrowUp size={16}/></button></div><div className="breadcrumb"><HardDrive size={15}/><span>룽탘 아카이브</span><span className="crumb-sep">›</span><strong>{activeFolderName}</strong></div><div className="searchbox"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="자료 검색"/><kbd>검색</kbd></div><button className="mobile-menu icon-btn" onClick={()=>setMobileNav(!mobileNav)}><Menu size={18}/></button></div>
+    <div className="toolbar"><div className="nav-buttons"><button className="icon-btn" title="폴더 목록으로" onClick={() => setFolderIndex(true)}><ArrowLeft size={16}/></button><button className="icon-btn" title="앞으로"><ArrowRight size={16}/></button><button className="icon-btn" title="위로"><ArrowUp size={16}/></button></div><div className="breadcrumb"><HardDrive size={15}/><span>룽탘 아카이브</span><span className="crumb-sep">›</span><strong>{activeFolderName}</strong></div><div className="searchbox"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="자료 검색"/><kbd>검색</kbd></div><button className="mobile-menu icon-btn" onClick={()=>setMobileNav(!mobileNav)}><Menu size={18}/></button></div>
     <div className="actionbar"><button className="primary-btn" onClick={openNewItem} disabled={!session}><Plus size={16}/> 새 자료</button><button className="subtle-btn" onClick={()=>setFolderOpen(true)} disabled={!session}><FolderPlus size={16}/> 새 폴더</button><span className="action-divider"/><button className={`view-btn ${view==='list'?'active':''}`} onClick={()=>setView('list')} title="목록 보기"><List size={17}/></button><button className={`view-btn ${view==='grid'?'active':''}`} onClick={()=>setView('grid')} title="큰 아이콘 보기"><Grid2X2 size={17}/></button><div className="sort-control"><span>정렬:</span><select value={sort} onChange={e=>setSort(e.target.value)}><option value="published_at">공개 날짜</option><option value="created_at">등록 날짜</option></select><ChevronDown size={13}/></div><div className="spacer"/><div className="account-area">{session ? <><span className="user-email">{session.user.email}</span><button className="subtle-btn" onClick={signOut}><LogOut size={15}/> 로그아웃</button></> : <button className="subtle-btn" onClick={()=>{setAuthMode('login');setAuthOpen(true)}}><LogIn size={15}/> 로그인 / 회원가입</button>}</div></div>
     <div className={`workspace ${mobileNav?'nav-open':''}`}>
       <aside className="sidebar"><div className="side-label">빠른 액세스</div><SideButton icon={<Archive size={16}/>} label="전체 떡밥" active={selectedFolder==='all'} onClick={()=>{setSelectedFolder('all');setPage('files')}}/><SideButton icon={<Clock3 size={16}/>} label="최근 항목" onClick={()=>{setSelectedFolder('all');setSort('created_at')}}/><SideButton icon={<Star size={16}/>} label="즐겨찾기" active={selectedFolder==='favorites'} onClick={()=>setSelectedFolder('favorites')}/><SideButton icon={<CalendarDays size={16}/>} label="타임라인" active={selectedFolder==='timeline'} onClick={()=>setSelectedFolder('timeline')}/><SideButton icon={<Tag size={16}/>} label="태그" active={selectedFolder==='tags'} onClick={()=>setSelectedFolder('tags')}/><SideButton icon={<Network size={16}/>} label="연관 떡밥" active={selectedFolder==='related'} onClick={()=>setSelectedFolder('related')}/><div className="side-separator"/><div className="folder-heading"><span>내 폴더</span><button onClick={()=>setFolderOpen(true)} title="폴더 추가"><Plus size={15}/></button></div>{folders.map(f=><SideButton key={f.id} icon={<Folder size={16} className="folder-icon"/>} label={f.name} active={selectedFolder===f.id} onClick={()=>setSelectedFolder(f.id)}/>)}{!folders.length&&<p className="empty-side">폴더가 없습니다.</p>}<div className="sidebar-bottom"><ShieldCheck size={15}/><span>{session?'회원 계정으로 접속 중':'열람 모드'}</span></div></aside>
@@ -185,6 +195,41 @@ function App() {
     {folderOpen&&<Modal title="새 폴더 만들기" onClose={()=>setFolderOpen(false)}><form className="form-stack" onSubmit={createFolder}><label>폴더 이름<input required maxLength="60" value={folderName} onChange={e=>setFolderName(e.target.value)} placeholder="예: 공식 굿즈"/></label><div className="modal-actions"><button type="button" className="subtle-btn" onClick={()=>setFolderOpen(false)}>취소</button><button className="primary-btn">폴더 만들기</button></div></form></Modal>}
     {selectedItem&&<Modal title="자료 상세 정보" onClose={()=>setSelectedItem(null)} wide><ItemDetail item={items.find(i=>i.id===selectedItem.id)||selectedItem} items={items} canEdit={!!session&&selectedItem.user_id===session.user.id} onEdit={()=>openEdit(selectedItem)} onDelete={()=>deleteItem(selectedItem)} onFavorite={()=>toggleFavorite(selectedItem)}/></Modal>}
   </div>;
+}
+
+function LandingScreen({ introDone, onOpen, onLogin }) {
+  return <main className={`landing-screen ${introDone ? 'scene-ready' : 'intro-only'}`}>
+    <div className="intro-stage" aria-hidden="true"><img src="/assets/bunny-pig.png" alt="" /></div>
+    <div className="landscape-stage" aria-hidden="true">
+      <img className="landscape-bg" src="/assets/landscape.webp" alt="" />
+      <img className="standing-pair" src="/assets/bunny-pig.png" alt="" />
+    </div>
+    <div className="landing-top"><span>룽탘 아카이브</span><button onClick={onLogin}>로그인</button></div>
+    <button className="landing-folder" onClick={onOpen} aria-label="아카이브 폴더 열기">
+      <img src="/assets/folder-pixel.png" alt="폴더 열기" />
+      <span>ARCHIVE</span>
+    </button>
+    <div className="landing-caption">둘의 모든 순간을 모아두는 곳</div>
+  </main>;
+}
+
+function FolderIndex({ folders, items, session, onBack, onOpenFolder, onLogin }) {
+  const defaults = ['공식 일러스트', '공식 SNS', '인터뷰 및 발언', '영상 및 방송', '이벤트 및 기념일', '기타'];
+  const allFolders = [...folders];
+  defaults.forEach(name => { if (!allFolders.some(f => f.name === name)) allFolders.push({ id: `default-${name}`, name, is_system: true }); });
+  const countFor = (folder) => items.filter(item => folder.id.startsWith('default-') ? item.folders?.name === folder.name : item.folder_id === folder.id).length;
+  return <main className="folder-index-screen">
+    <header className="phone-explorer-top"><button onClick={onBack} aria-label="뒤로"><ArrowLeft/></button><div className="phone-top-actions"><button aria-label="검색"><Search/></button>{session ? <span className="signed-in-dot"/> : <button onClick={onLogin}>로그인</button>}</div></header>
+    <div className="phone-breadcrumb"><HardDrive size={20}/><span>내장 저장공간</span><b>›</b><strong>룽탘 아카이브</strong></div>
+    <div className="folder-index-tools"><strong>폴더</strong><span>이름순&nbsp; ↓</span></div>
+    <div className="phone-folder-list">
+      {allFolders.map(folder => <button className="phone-folder-row" key={folder.id} onClick={() => onOpenFolder(folder.id.startsWith('default-') ? (folders.find(f => f.name === folder.name)?.id || 'all') : folder.id)}>
+        <img src="/assets/folder-pixel.png" alt=""/><span className="phone-folder-copy"><strong>{folder.name}</strong><small>{folder.is_system ? '기본 폴더' : '내 폴더'}</small></span><b>{countFor(folder)}개</b>
+      </button>)}
+      {session && <button className="phone-folder-row create-folder-row" onClick={() => onOpenFolder('all')}><span className="folder-plus-mark">＋</span><span className="phone-folder-copy"><strong>내 자료 전체 보기</strong><small>등록한 떡밥 모아보기</small></span><b>{items.length}개</b></button>}
+    </div>
+    <footer className="phone-explorer-footer">{allFolders.length}개 폴더 <span>{session ? '회원 계정' : '열람 모드'}</span></footer>
+  </main>;
 }
 
 function SideButton({icon,label,active,onClick}) { return <button className={`side-button ${active?'selected':''}`} onClick={onClick}>{icon}<span>{label}</span></button>; }
