@@ -204,8 +204,8 @@ function App() {
     <div className="mobile-archive-content">
       {isHome ? <section className="folder-list-screen">
         <div className="folder-list-heading"><strong>내장 저장공간</strong><span>{folders.length}개 폴더</span></div>
-        {folderRows.map(folder => <button className="phone-folder-row" key={folder.id} onClick={() => setSelectedFolder(folder.id)}><span className="phone-folder-icon"><Folder size={39} fill="#f4bd22" stroke="#e5a900" strokeWidth={1.5}/></span><span className="phone-folder-info"><strong>{folder.name}</strong><small>룽탘 아카이브 폴더</small></span><b>{folder.itemCount}개</b><ChevronDown className="folder-chevron" size={16}/></button>)}
-        <button className="phone-folder-row all-items-row" onClick={() => setSelectedFolder('all')}><span className="phone-folder-icon"><Archive size={36} color="#6788b8"/></span><span className="phone-folder-info"><strong>전체 떡밥</strong><small>모든 아카이브 자료</small></span><b>{items.length}개</b><ChevronDown className="folder-chevron" size={16}/></button>
+        {folderRows.map(folder => <button className="phone-folder-row" key={folder.id} onClick={() => setSelectedFolder(folder.id)}><span className="phone-folder-icon"><FolderGlyph /></span><span className="phone-folder-info"><strong>{folder.name}</strong><small>룽탘 아카이브 폴더</small></span><b>{folder.itemCount}개</b><ChevronDown className="folder-chevron" size={16}/></button>)}
+        <button className="phone-folder-row all-items-row" onClick={() => setSelectedFolder('all')}><span className="phone-folder-icon"><FolderGlyph /></span><span className="phone-folder-info"><strong>전체 떡밥</strong><small>모든 아카이브 자료</small></span><b>{items.length}개</b><ChevronDown className="folder-chevron" size={16}/></button>
         {session && <button className="phone-add-folder" onClick={() => setFolderOpen(true)}><FolderPlus size={17}/> 새 폴더 만들기</button>}
       </section> : <main className="phone-items-screen">
         <div className="phone-items-toolbar"><button className="phone-back" onClick={() => setSelectedFolder('home')}><ArrowLeft size={19}/> 폴더</button><div className="phone-items-title">{activeFolderName}</div><span>{visibleItems.length}개</span></div>
@@ -221,6 +221,15 @@ function App() {
   </div>;
 }
 
+
+function FolderGlyph() {
+  return <svg className="yellow-folder-glyph" viewBox="0 0 64 52" aria-hidden="true">
+    <path d="M4 10.5C4 7.5 6.5 5 9.5 5h17l5.5 6h23c3 0 5 2.2 5 5v4H4z" fill="#F4C21B"/>
+    <path d="M4 17c0-2.2 1.8-4 4-4h48c3 0 5 2.3 4.5 5.2l-4.3 25.2c-.4 2.4-2.4 4.1-4.8 4.1H9c-3 0-5-2.4-4.5-5.3z" fill="#FFC928"/>
+    <path d="M7 20h50" stroke="#FFE88A" strokeWidth="3" strokeLinecap="round"/>
+    <path d="M9 45h42" stroke="#E6A900" strokeWidth="1.2" opacity=".45"/>
+  </svg>;
+}
 
 function SplashScreen() {
   return <main className="archive-splash" aria-label="룽탘 아카이브 로딩">
