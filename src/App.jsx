@@ -207,9 +207,7 @@ function LandingScreen({ introDone, onOpen, onLogin }) {
     <div className="landing-top"><span>룽탘 아카이브</span><button onClick={onLogin}>로그인</button></div>
     <button className="landing-folder" onClick={onOpen} aria-label="아카이브 폴더 열기">
       <img src="/assets/folder-pixel.png" alt="폴더 열기" />
-      <span>ARCHIVE</span>
     </button>
-    <div className="landing-caption">둘의 모든 순간을 모아두는 곳</div>
   </main>;
 }
 
