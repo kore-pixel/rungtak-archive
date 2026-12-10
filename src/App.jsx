@@ -16,7 +16,8 @@ function App() {
   const [session, setSession] = useState(null);
   const [items, setItems] = useState([]);
   const [folders, setFolders] = useState([]);
-  const [selectedFolder, setSelectedFolder] = useState('all');
+  const [selectedFolder, setSelectedFolder] = useState('home');
+  const [showSplash, setShowSplash] = useState(true);
   const [selectedItem, setSelectedItem] = useState(null);
   const [query, setQuery] = useState('');
   const [view, setView] = useState('list');
@@ -34,12 +35,10 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
-  const [introDone, setIntroDone] = useState(false);
-  const [explorerOpen, setExplorerOpen] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setIntroDone(true), 1750);
-    return () => clearTimeout(timer);
+    const splashTimer = setTimeout(() => setShowSplash(false), 1500);
+    return () => clearTimeout(splashTimer);
   }, []);
 
   useEffect(() => {
@@ -85,12 +84,29 @@ function App() {
   async function handleAuth(e) {
     e.preventDefault(); if (!supabase) return;
     setBusy(true); setMessage('');
-    const result = authMode === 'signup'
-      ? await supabase.auth.signUp({ email: authForm.email, password: authForm.password })
-      : await supabase.auth.signInWithPassword(authForm);
+    let result;
+    try {
+      result = authMode === 'signup'
+        ? await supabase.auth.signUp({
+            email: authForm.email.trim(),
+            password: authForm.password,
+            options: { emailRedirectTo: `${window.location.origin}/` }
+          })
+        : await supabase.auth.signInWithPassword({ email: authForm.email.trim(), password: authForm.password });
+    } catch (error) {
+      setBusy(false);
+      setMessage(`${error?.message || '인증 요청에 실패했습니다.'}${error?.status ? ` (HTTP ${error.status})` : ''}`);
+      return;
+    }
     setBusy(false);
-    if (result.error) setMessage(result.error.message);
-    else { setMessage(authMode === 'signup' ? '가입 요청이 완료되었습니다. 이메일 인증이 필요할 수 있습니다.' : '로그인되었습니다.'); if (authMode === 'login' || !result.data.session) setTimeout(() => setAuthOpen(false), 900); }
+    if (result.error) {
+      const code = result.error.code ? ` · ${result.error.code}` : '';
+      const status = result.error.status ? ` (HTTP ${result.error.status})` : '';
+      setMessage(`${result.error.message}${code}${status}`);
+    } else {
+      setMessage(authMode === 'signup' ? '가입 요청이 완료되었습니다. 이메일 인증 메일을 확인해 주세요.' : '로그인되었습니다.');
+      if (authMode === 'login' || !result.data.session) setTimeout(() => setAuthOpen(false), 1400);
+    }
   }
 
   async function handleSave(e) {
@@ -171,22 +187,32 @@ function App() {
 
   async function signOut() { await supabase.auth.signOut(); setSelectedItem(null); }
 
-  const activeFolderName = selectedFolder === 'all' ? '전체 떡밥' : selectedFolder === 'timeline' ? '타임라인' : selectedFolder === 'tags' ? '태그 검색' : selectedFolder === 'favorites' ? '즐겨찾기' : selectedFolder === 'related' ? '연관 떡밥' : folders.find(f => f.id === selectedFolder)?.name || '전체 떡밥';
+  const activeFolderName = selectedFolder === 'home' ? '내 파일' : selectedFolder === 'all' ? '전체 떡밥' : selectedFolder === 'timeline' ? '타임라인' : selectedFolder === 'tags' ? '태그 검색' : selectedFolder === 'favorites' ? '즐겨찾기' : selectedFolder === 'related' ? '연관 떡밥' : folders.find(f => f.id === selectedFolder)?.name || '전체 떡밥';
 
   if (!isSupabaseConfigured) return <SetupScreen />;
-  if (!explorerOpen) return <LandingScreen introDone={introDone} onOpen={() => setExplorerOpen(true)} onLogin={() => { setAuthMode('login'); setAuthOpen(true); }} />;
+  if (showSplash) return <SplashScreen />;
 
-  return <div className="app-shell">
-    <header className="titlebar"><div className="brand"><div className="brand-mark"><Archive size={17}/></div><span>룽탘 아카이브</span><span className="brand-sub">CP DATABASE</span></div><div className="window-controls"><span>—</span><span>□</span><span>×</span></div></header>
-    <div className="toolbar"><div className="nav-buttons"><button className="icon-btn" title="폴더 목록으로" onClick={() => setExplorerOpen(false)}><ArrowLeft size={16}/></button><button className="icon-btn" title="앞으로"><ArrowRight size={16}/></button><button className="icon-btn" title="위로"><ArrowUp size={16}/></button></div><div className="breadcrumb"><HardDrive size={15}/><span>룽탘 아카이브</span><span className="crumb-sep">›</span><strong>{activeFolderName}</strong></div><div className="searchbox"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="자료 검색"/><kbd>검색</kbd></div><button className="mobile-menu icon-btn" onClick={()=>setMobileNav(!mobileNav)}><Menu size={18}/></button></div>
+  const isHome = selectedFolder === 'home';
+  const folderRows = folders.map(folder => ({ ...folder, itemCount: items.filter(item => item.folder_id === folder.id).length }));
+
+  return <div className="app-shell mobile-archive-shell">
+    <header className="mobile-file-header">
+      <div className="mobile-file-title"><button className="icon-btn" onClick={() => setSelectedFolder('home')} aria-label="내 파일"><HardDrive size={21}/></button><div><strong>룽탘 아카이브</strong><small>{isHome ? '내 파일' : activeFolderName}</small></div><div className="mobile-header-actions"><button className="icon-btn" onClick={() => setQuery(query ? '' : ' ')} aria-label="검색"><Search size={20}/></button><button className="icon-btn" onClick={() => setAuthOpen(true)} aria-label="계정"><Menu size={20}/></button></div></div>
+      <div className="mobile-categories"><button className={isHome ? 'active' : ''} onClick={() => {setSelectedFolder('home');setQuery('')}}>전체</button><button className={selectedFolder==='favorites'?'active':''} onClick={() => setSelectedFolder('favorites')}>즐겨찾기</button><button className={selectedFolder==='timeline'?'active':''} onClick={() => setSelectedFolder('timeline')}>타임라인</button><button className={selectedFolder==='tags'?'active':''} onClick={() => setSelectedFolder('tags')}>태그</button></div>
+    </header>
     <div className="actionbar"><button className="primary-btn" onClick={openNewItem} disabled={!session}><Plus size={16}/> 새 자료</button><button className="subtle-btn" onClick={()=>setFolderOpen(true)} disabled={!session}><FolderPlus size={16}/> 새 폴더</button><span className="action-divider"/><button className={`view-btn ${view==='list'?'active':''}`} onClick={()=>setView('list')} title="목록 보기"><List size={17}/></button><button className={`view-btn ${view==='grid'?'active':''}`} onClick={()=>setView('grid')} title="큰 아이콘 보기"><Grid2X2 size={17}/></button><div className="sort-control"><span>정렬:</span><select value={sort} onChange={e=>setSort(e.target.value)}><option value="published_at">공개 날짜</option><option value="created_at">등록 날짜</option></select><ChevronDown size={13}/></div><div className="spacer"/><div className="account-area">{session ? <><span className="user-email">{session.user.email}</span><button className="subtle-btn" onClick={signOut}><LogOut size={15}/> 로그아웃</button></> : <button className="subtle-btn" onClick={()=>{setAuthMode('login');setAuthOpen(true)}}><LogIn size={15}/> 로그인 / 회원가입</button>}</div></div>
-    <div className={`workspace ${mobileNav?'nav-open':''}`}>
-      <aside className="sidebar"><div className="side-label">빠른 액세스</div><SideButton icon={<Archive size={16}/>} label="전체 떡밥" active={selectedFolder==='all'} onClick={()=>{setSelectedFolder('all');setPage('files')}}/><SideButton icon={<Clock3 size={16}/>} label="최근 항목" onClick={()=>{setSelectedFolder('all');setSort('created_at')}}/><SideButton icon={<Star size={16}/>} label="즐겨찾기" active={selectedFolder==='favorites'} onClick={()=>setSelectedFolder('favorites')}/><SideButton icon={<CalendarDays size={16}/>} label="타임라인" active={selectedFolder==='timeline'} onClick={()=>setSelectedFolder('timeline')}/><SideButton icon={<Tag size={16}/>} label="태그" active={selectedFolder==='tags'} onClick={()=>setSelectedFolder('tags')}/><SideButton icon={<Network size={16}/>} label="연관 떡밥" active={selectedFolder==='related'} onClick={()=>setSelectedFolder('related')}/><div className="side-separator"/><div className="folder-heading"><span>내 폴더</span><button onClick={()=>setFolderOpen(true)} title="폴더 추가"><Plus size={15}/></button></div>{folders.map(f=><SideButton key={f.id} icon={<Folder size={16} className="folder-icon"/>} label={f.name} active={selectedFolder===f.id} onClick={()=>setSelectedFolder(f.id)}/>)}{!folders.length&&<p className="empty-side">폴더가 없습니다.</p>}<div className="sidebar-bottom"><ShieldCheck size={15}/><span>{session?'회원 계정으로 접속 중':'열람 모드'}</span></div></aside>
-      <main className="main-content"><div className="content-heading"><div><div className="eyebrow">ARCHIVE / {selectedFolder==='timeline'?'TIMELINE':selectedFolder==='tags'?'TAGS':'LIBRARY'}</div><h1>{activeFolderName}</h1><p>{visibleItems.length}개 항목{query ? ` · '${query}' 검색 결과` : ''}</p></div><button className="refresh-btn" onClick={loadData}>새로고침</button></div>
+    <div className="mobile-archive-content">
+      {isHome ? <section className="folder-list-screen">
+        <div className="folder-list-heading"><strong>내장 저장공간</strong><span>{folders.length}개 폴더</span></div>
+        {folderRows.map(folder => <button className="phone-folder-row" key={folder.id} onClick={() => setSelectedFolder(folder.id)}><span className="phone-folder-icon"><Folder size={39} fill="#f4bd22" stroke="#e5a900" strokeWidth={1.5}/></span><span className="phone-folder-info"><strong>{folder.name}</strong><small>룽탘 아카이브 폴더</small></span><b>{folder.itemCount}개</b><ChevronDown className="folder-chevron" size={16}/></button>)}
+        <button className="phone-folder-row all-items-row" onClick={() => setSelectedFolder('all')}><span className="phone-folder-icon"><Archive size={36} color="#6788b8"/></span><span className="phone-folder-info"><strong>전체 떡밥</strong><small>모든 아카이브 자료</small></span><b>{items.length}개</b><ChevronDown className="folder-chevron" size={16}/></button>
+        {session && <button className="phone-add-folder" onClick={() => setFolderOpen(true)}><FolderPlus size={17}/> 새 폴더 만들기</button>}
+      </section> : <main className="phone-items-screen">
+        <div className="phone-items-toolbar"><button className="phone-back" onClick={() => setSelectedFolder('home')}><ArrowLeft size={19}/> 폴더</button><div className="phone-items-title">{activeFolderName}</div><span>{visibleItems.length}개</span></div>
         {selectedFolder==='timeline' ? <Timeline items={visibleItems} onSelect={setSelectedItem}/> : selectedFolder==='related' ? <RelatedView items={visibleItems} onSelect={setSelectedItem}/> : visibleItems.length===0 ? <div className="empty-state"><div className="empty-icon"><Folder size={28}/></div><h3>{query?'검색 결과가 없습니다':'아직 등록된 자료가 없습니다'}</h3><p>{session?'새 자료 버튼을 눌러 첫 번째 떡밥을 등록해 보세요.':'로그인하면 자료를 추가할 수 있습니다.'}</p>{session&&<button className="primary-btn" onClick={openNewItem}><Plus size={16}/> 자료 추가하기</button>}</div> : view==='list' ? <div className="file-table"><div className="table-head"><span>이름</span><span>공개 날짜</span><span>유형</span><span>폴더</span><span>태그</span></div>{visibleItems.map(item=><FileRow key={item.id} item={item} onClick={()=>setSelectedItem(item)}/>)}</div> : <div className="file-grid">{visibleItems.map(item=><FileCard key={item.id} item={item} onClick={()=>setSelectedItem(item)}/>)}</div>}
-      </main>
+      </main>}
     </div>
-    <footer className="statusbar"><span>{visibleItems.length}개 항목</span><span>{session?'로그인됨':'읽기 전용 열람'}</span><span className="status-right">룽탘 아카이브 · Personal Archive</span></footer>
+    <footer className="phone-bottom-bar"><span>{isHome ? folders.length + 1 : visibleItems.length}개 항목</span><span>{session?'회원':'열람 모드'}</span><span className="phone-account">{session ? <button onClick={signOut}>로그아웃</button> : <button onClick={()=>{setAuthMode('login');setAuthOpen(true)}}>로그인 / 가입</button>}</span></footer>
     {message&&<div className="toast" role="status">{message}<button onClick={()=>setMessage('')}><X size={14}/></button></div>}
     {authOpen&&<Modal title={authMode==='login'?'로그인':'회원가입'} onClose={()=>setAuthOpen(false)}><form className="form-stack" onSubmit={handleAuth}><p className="form-note">회원가입하면 룽탘 아카이브에 떡밥을 등록할 수 있습니다.</p><label>이메일<input type="email" required value={authForm.email} onChange={e=>setAuthForm({...authForm,email:e.target.value})} placeholder="name@example.com"/></label><label>비밀번호<input type="password" required minLength="8" value={authForm.password} onChange={e=>setAuthForm({...authForm,password:e.target.value})} placeholder="8자 이상"/></label>{message&&<p className="inline-message">{message}</p>}<button className="primary-btn full" disabled={busy}>{busy?'처리 중...':authMode==='login'?'로그인':'회원가입'}</button><p className="switch-auth">{authMode==='login'?'계정이 없으신가요?':'이미 계정이 있으신가요?'} <button type="button" onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setMessage('')}}>{authMode==='login'?'회원가입':'로그인'}</button></p></form></Modal>}
     {formOpen&&<Modal title={editingId?'자료 수정':'새 자료 등록'} onClose={()=>setFormOpen(false)} wide><form className="form-stack" onSubmit={handleSave}><div className="form-grid"><label className="span-2">제목<input required maxLength="160" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="자료 제목을 입력하세요"/></label><label>공개 날짜<input type="date" required value={form.published_at} onChange={e=>setForm({...form,published_at:e.target.value})}/></label><label>자료 유형<select value={form.type} onChange={e=>setForm({...form,type:e.target.value})}>{TYPES.map(t=><option key={t}>{t}</option>)}</select></label><label className="span-2">보관 폴더<select value={form.folder_id} onChange={e=>setForm({...form,folder_id:e.target.value})}><option value="">폴더 미지정</option>{folders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label><label className="span-2">첨부 파일<input type="file" accept="image/*,video/*,.pdf" onChange={e=>setUploadFile(e.target.files?.[0]||null)}/><small>이미지, 동영상, PDF 지원 · 기존 첨부 파일은 유지됩니다.</small></label><label className="span-2">설명<textarea rows="3" value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="공식적으로 확인된 내용"/></label><label className="span-2">개인 해석<textarea rows="3" value={form.interpretation} onChange={e=>setForm({...form,interpretation:e.target.value})} placeholder="본인이 발견한 떡밥과 해석"/></label><label className="span-2">키워드<input value={form.tags} onChange={e=>setForm({...form,tags:e.target.value})} placeholder="질투, 과거, 기념일 (쉼표로 구분)"/></label><label className="span-2">원본 링크<input type="url" value={form.source_url} onChange={e=>setForm({...form,source_url:e.target.value})} placeholder="https://..."/></label><label className="span-2">연관 자료<select multiple value={form.related_ids} onChange={e=>setForm({...form,related_ids:Array.from(e.target.selectedOptions,o=>o.value)})}>{items.filter(i=>i.id!==editingId).map(i=><option key={i.id} value={i.id}>{i.title}</option>)}</select><small>Ctrl 또는 Shift를 이용해 여러 자료를 선택할 수 있습니다.</small></label></div><div className="modal-actions"><button type="button" className="subtle-btn" onClick={()=>setFormOpen(false)}>취소</button><button className="primary-btn" disabled={busy}>{busy?'저장 중...':editingId?'수정 저장':'자료 등록'}</button></div></form></Modal>}
@@ -195,25 +221,11 @@ function App() {
   </div>;
 }
 
-function LandingScreen({ introDone, onOpen, onLogin }) {
-  return <main className={`landing-screen ${introDone ? 'scene-ready' : 'intro-only'}`}>
-    <div className="intro-stage" aria-hidden="true"><img src="/assets/bunny-pig.png" alt="" /></div>
-    <div className="landscape-stage" aria-hidden="true">
-      <img className="landscape-bg" src="/assets/landscape.webp" alt="" />
-      <img className="standing-pair" src="/assets/bunny-pig.png" alt="" />
-    </div>
-    <div className="desktop-icons">
-      <button className="desktop-icon" onClick={onOpen} aria-label="룽탘 아카이브 열기">
-        <img src="/assets/folder-pixel.png" alt="" />
-        <span>룽탘 아카이브</span>
-      </button>
-    </div>
-    <button className="desktop-login" onClick={onLogin}>로그인</button>
-    <div className="desktop-taskbar">
-      <button className="start-button" onClick={onOpen}><span className="start-orb">●</span> 시작</button>
-      <span className="taskbar-title">룽탘 아카이브</span>
-      <span className="taskbar-clock">CP DATABASE</span>
-    </div>
+
+function SplashScreen() {
+  return <main className="archive-splash" aria-label="룽탘 아카이브 로딩">
+    <img src="/assets/bunny-pig.png" alt="" />
+    <span>룽탘 아카이브</span>
   </main>;
 }
 
